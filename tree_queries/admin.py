@@ -427,6 +427,15 @@ class MoveNodeForm(forms.Form):
         move = cleaned_data.get("move")
         if move and position:
             parent, after = self._new_location(move, position, relative_to)
+            if not self.modeladmin.has_change_permission(self.request, move) or (
+                parent is not None
+                and not self.modeladmin.has_change_permission(self.request, parent)
+            ):
+                raise forms.ValidationError(
+                    _(
+                        "You do not have permission to move '{}' to this location."
+                    ).format(move)
+                )
             if not self.modeladmin.is_valid_move(
                 self.request, move, parent=parent, after=after
             ):
