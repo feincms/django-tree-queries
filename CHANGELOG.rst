@@ -4,6 +4,9 @@ Change log
 Next version
 ~~~~~~~~~~~~
 
+0.31 (2026-12-17)
+~~~~~~~~~~~~~~~~~
+
 - Fixed the move view of ``TreeAdmin``: it now requires change permission on
   the moved node and on its new parent. Before, every staff user who could
   open the admin could move any node returned by ``get_queryset()``, even
