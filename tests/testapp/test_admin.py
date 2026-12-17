@@ -1,5 +1,5 @@
 from django.contrib.admin.sites import AdminSite
-from django.contrib.auth.models import User
+from django.contrib.auth.models import Permission, User
 from django.contrib.messages.storage.fallback import FallbackStorage
 from django.contrib.sessions.middleware import SessionMiddleware
 from django.db import models as django_models
@@ -580,6 +580,67 @@ class MoveOperationTestCase(TestCase):
 
         child2.refresh_from_db()
         assert child2.parent == child1
+
+    def test_move_requires_change_permission(self):
+        """Moving requires change permission on the node and its new parent."""
+        staff = User.objects.create_user("staff", "staff@test.com", "pw", is_staff=True)
+        staff.user_permissions.add(
+            Permission.objects.get(codename="view_model"),
+            Permission.objects.get(codename="change_model"),
+        )
+        self.client.force_login(staff)
+
+        response = self.client.post(
+            "/admin/testapp/model/move-node/",
+            {
+                "move": self.child1.pk,
+                "relative_to": self.child2.pk,
+                "position": "last-child",
+            },
+        )
+        assert response.content == b"ok"
+        self.child1.refresh_from_db()
+        assert self.child1.parent == self.child2
+
+        staff.user_permissions.remove(Permission.objects.get(codename="change_model"))
+        response = self.client.post(
+            "/admin/testapp/model/move-node/",
+            {
+                "move": self.child1.pk,
+                "relative_to": self.root.pk,
+                "position": "last-child",
+            },
+        )
+        assert response.content == b"error"
+        self.child1.refresh_from_db()
+        assert self.child1.parent == self.child2
+
+        child3 = self.child3
+
+        class RestrictedAdmin(ModelAdmin):
+            def has_change_permission(self, request, obj=None):
+                # Nothing below child3 may be changed
+                return obj != child3
+
+        admin = RestrictedAdmin(models.Model, self.site)
+        request = self.setup_request(
+            self.factory.post(
+                "/admin/testapp/model/move-node/",
+                {
+                    "move": self.child2.pk,
+                    "relative_to": self.child3.pk,
+                    "position": "last-child",
+                },
+            )
+        )
+        form = MoveNodeForm(request.POST, modeladmin=admin, request=request)
+        assert form.process() == "error"
+        assert [str(m) for m in request._messages] == [
+            "Invalid node move request.",
+            "You do not have permission to move 'child2' to this location.",
+        ]
+        self.child2.refresh_from_db()
+        assert self.child2.parent == self.root
 
     def test_is_valid_move_without_ordering(self):
         """Without position_field, after is always None."""
