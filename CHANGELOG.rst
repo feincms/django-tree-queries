@@ -9,6 +9,10 @@ Next version
   node puts it below that node's parent, which could be a node hidden from the
   user. Only matters for admins which restrict ``get_queryset()``; a low
   severity hardening.
+- **Security:** ``AncestorFilter`` takes its choices and the selected node from
+  the admin's ``get_queryset()`` instead of the model's default manager, so it
+  doesn't list nodes hidden from the user anymore. A low severity hardening,
+  too. It also works with primary keys not named ``id`` now.
 
 0.31 (2026-12-17)
 ~~~~~~~~~~~~~~~~~

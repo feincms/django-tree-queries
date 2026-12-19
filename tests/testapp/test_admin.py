@@ -1,3 +1,5 @@
+import pytest
+from django.contrib.admin.options import IncorrectLookupParameters
 from django.contrib.admin.sites import AdminSite
 from django.contrib.auth.models import Permission, User
 from django.contrib.messages.storage.fallback import FallbackStorage
@@ -10,6 +12,7 @@ from testapp.admin import ModelAdmin, UnorderedModelAdmin
 from tree_queries.admin import (
     MOVE_POSITIONS,
     MOVE_POSITIONS_PARENT_ONLY,
+    AncestorFilter,
     MoveNodeForm,
     collect_tree_rules,
 )
@@ -243,6 +246,35 @@ class TreeAdminTestCase(TestCase):
             "other",
             "other child",
         ]
+
+    def test_ancestor_filter_uses_admin_queryset(self):
+        """AncestorFilter neither lists nor accepts nodes hidden in the admin."""
+        child2 = self.child2
+
+        class RestrictedAdmin(ModelAdmin):
+            list_filter = [AncestorFilter]
+
+            def get_queryset(self, request):
+                return super().get_queryset(request).exclude(pk=child2.pk)
+
+        admin = RestrictedAdmin(models.Model, self.site)
+        request = self.setup_request(self.factory.get("/"))
+        cl = admin.get_changelist_instance(request)
+        (spec,) = cl.filter_specs
+        assert [pk for pk, _label in spec.lookup_choices] == [
+            self.root.pk,
+            self.child1.pk,
+        ]
+
+        request = self.setup_request(self.factory.get("/", {"ancestor": child2.pk}))
+        with pytest.raises(IncorrectLookupParameters):
+            admin.get_changelist_instance(request)
+
+        request = self.setup_request(
+            self.factory.get("/", {"ancestor": self.child1.pk})
+        )
+        cl = admin.get_changelist_instance(request)
+        assert list(cl.queryset) == [self.child1, self.grandchild]
 
     def test_admin_checks_pass(self):
         """The tree ordering doesn't trip up the admin checks (admin.E033)."""

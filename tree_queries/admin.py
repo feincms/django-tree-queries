@@ -596,18 +596,22 @@ class AncestorFilter(SimpleListFilter):
     def indent(self, depth):
         return mark_safe("&#x251c;" * depth)
 
+    def __init__(self, request, params, model, model_admin):
+        self.model_admin = model_admin
+        super().__init__(request, params, model, model_admin)
+
     def lookups(self, request, model_admin):
+        # Only offer the nodes the user sees in this admin
+        nodes = model_admin.get_queryset(request).with_tree_fields()
         return [
-            (node.id, format_html("{} {}", self.indent(node.tree_depth), node))
-            for node in model_admin.model._default_manager.with_tree_fields().filter(
-                tree_depth__lte=self.max_depth
-            )
+            (node.pk, format_html("{} {}", self.indent(node.tree_depth), node))
+            for node in nodes.filter(tree_depth__lte=self.max_depth)
         ]
 
     def queryset(self, request, queryset):
         if self.value():
             try:
-                node = queryset.model._default_manager.get(pk=self.value())
+                node = self.model_admin.get_queryset(request).get(pk=self.value())
             except (TypeError, ValueError, queryset.model.DoesNotExist) as exc:
                 raise IncorrectLookupParameters() from exc
             return queryset.descendants(node, include_self=True)
