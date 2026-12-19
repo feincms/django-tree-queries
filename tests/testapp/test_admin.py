@@ -642,6 +642,51 @@ class MoveOperationTestCase(TestCase):
         self.child2.refresh_from_db()
         assert self.child2.parent == self.root
 
+    def test_move_requires_visible_new_parent(self):
+        """Moving next to a node doesn't put the node below a hidden parent."""
+        root = self.root
+
+        class SubtreeAdmin(ModelAdmin):
+            def get_queryset(self, request):
+                # The user only sees the subtree below root
+                return super().get_queryset(request).exclude(pk=root.pk)
+
+        admin = SubtreeAdmin(models.Model, self.site)
+        for position in ["before", "after"]:
+            request = self.setup_request(
+                self.factory.post("/admin/testapp/model/move-node/", {})
+            )
+            form = MoveNodeForm(
+                {
+                    "move": self.child1.pk,
+                    "relative_to": self.child2.pk,
+                    "position": position,
+                },
+                modeladmin=admin,
+                request=request,
+            )
+            assert form.process() == "error"
+            assert [str(m) for m in request._messages] == [
+                "Invalid node move request.",
+                "You do not have permission to move 'child1' to this location.",
+            ]
+
+        # Siblings below a visible parent may still be reordered
+        visible = ModelAdmin(models.Model, self.site)
+        request = self.setup_request(
+            self.factory.post("/admin/testapp/model/move-node/", {})
+        )
+        form = MoveNodeForm(
+            {
+                "move": self.child1.pk,
+                "relative_to": self.child2.pk,
+                "position": "after",
+            },
+            modeladmin=visible,
+            request=request,
+        )
+        assert form.process() == "ok"
+
     def test_is_valid_move_without_ordering(self):
         """Without position_field, after is always None."""
         calls = []

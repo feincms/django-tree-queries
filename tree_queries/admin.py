@@ -428,8 +428,7 @@ class MoveNodeForm(forms.Form):
         if move and position:
             parent, after = self._new_location(move, position, relative_to)
             if not self.modeladmin.has_change_permission(self.request, move) or (
-                parent is not None
-                and not self.modeladmin.has_change_permission(self.request, parent)
+                parent is not None and not self._may_move_into(parent)
             ):
                 raise forms.ValidationError(
                     _(
@@ -444,6 +443,18 @@ class MoveNodeForm(forms.Form):
                 )
 
         return cleaned_data
+
+    def _may_move_into(self, parent):
+        """
+        Return whether the user may move nodes below ``parent``
+
+        ``before`` and ``after`` take the parent of ``relative_to``, which
+        doesn't come from the admin's queryset, so check that it's visible.
+        """
+        return (
+            self.modeladmin.has_change_permission(self.request, parent)
+            and self.modeladmin.get_queryset(self.request).filter(pk=parent.pk).exists()
+        )
 
     def _new_location(self, move, position, relative_to):
         """
