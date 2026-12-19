@@ -13,6 +13,9 @@ Next version
   the admin's ``get_queryset()`` instead of the model's default manager, so it
   doesn't list nodes hidden from the user anymore. A low severity hardening,
   too. It also works with primary keys not named ``id`` now.
+- Documented that moves to the root level can't be checked against a parent:
+  admins which restrict users to a subtree have to reject them in
+  ``is_valid_move``.
 
 0.31 (2026-12-17)
 ~~~~~~~~~~~~~~~~~

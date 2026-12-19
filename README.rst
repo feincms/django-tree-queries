@@ -983,6 +983,26 @@ is shown as an error message:
             # Only superusers may create new root nodes
             return parent is not None or request.user.is_superuser
 
+Moves require the change permission on the moved node and on its new parent,
+and both have to be in the admin's ``get_queryset()``. A move to the root
+level has no parent to check, though: if your ``get_queryset()`` restricts
+users to a subtree, they could still move one of its nodes out to the root
+level. Reject those moves in ``is_valid_move``, for example with the same
+condition ``get_queryset()`` uses:
+
+.. code-block:: python
+
+    class CategoryAdmin(TreeAdmin):
+        def get_queryset(self, request):
+            qs = super().get_queryset(request)
+            if request.user.is_superuser:
+                return qs
+            return qs.descendants(request.user.root_category, include_self=True)
+
+        def is_valid_move(self, request, node, *, parent, after):
+            # Nodes stay inside the user's subtree
+            return parent is not None or request.user.is_superuser
+
 
 Migrating from django-mptt
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~
