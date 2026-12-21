@@ -133,7 +133,7 @@ class TreeAdmin(ModelAdmin):
 
     @csrf_protect_m
     def changelist_view(self, request, **kwargs):
-        from js_asset import Script  # noqa: PLC0415
+        from js_asset import Script  # ruff: ignore[import-outside-top-level]
 
         response = super().changelist_view(request, **kwargs)
         if not hasattr(response, "context_data"):
