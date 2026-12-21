@@ -496,10 +496,8 @@ class TreeCompiler(SQLCompiler):
 
         # Check for descending order or complex expressions
         if (
-            isinstance(order_field, str)
-            and order_field.startswith("-")
-            or not isinstance(order_field, str)
-        ):
+            isinstance(order_field, str) and order_field.startswith("-")
+        ) or not isinstance(order_field, str):
             return False
 
         # Check for related field lookups (contains __)

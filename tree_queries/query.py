@@ -19,7 +19,7 @@ class TreeManager(models.Manager):
 
 
 class TreeQuerySet(models.QuerySet):
-    def with_tree_fields(self, tree_fields=True):  # noqa: FBT002
+    def with_tree_fields(self, tree_fields=True):  # ruff: ignore[boolean-positional-parameter-default]
         """
         Requests tree fields on this queryset
 
@@ -39,7 +39,7 @@ class TreeQuerySet(models.QuerySet):
         """
         return self.with_tree_fields(tree_fields=False)
 
-    def _combinator_query(self, combinator, *other_qs, all=False):  # noqa: A002
+    def _combinator_query(self, combinator, *other_qs, all=False):  # ruff: ignore[builtin-parameter-shadowing]
         if any(isinstance(queryset.query, TreeQuery) for queryset in (self, *other_qs)):
             # The recursive CTE can only be added at the very start of a SQL
             # statement, not inside the compound statement which union() and
