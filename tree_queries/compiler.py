@@ -39,6 +39,9 @@ class TreeArrayField(Field):
             # on the ASCII unit separator (chr(31)).
             # NOTE: The representation of array is NOT part of the API.
             value = value.split(SEPARATOR)[1:-1]
+            if self.source_field is None:
+                # NULL sibling ordering values are blank on sqlite3.
+                value = [v if v.strip() else None for v in value]
 
         try:
             # None stays None; otherwise all values convertible to int or don't bother.

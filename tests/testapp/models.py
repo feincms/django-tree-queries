@@ -189,3 +189,14 @@ class CustomColumnsModel(TreeNode):
 
     def __str__(self):
         return ""
+
+
+class NullableOrderModel(TreeNode):
+    name = models.CharField(max_length=100)
+    order = models.PositiveIntegerField(blank=True, null=True)
+
+    class Meta:
+        ordering = ("order",)
+
+    def __str__(self):
+        return self.name

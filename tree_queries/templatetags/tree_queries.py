@@ -4,6 +4,7 @@ import copy
 import itertools
 
 from django import template
+from django.db import DEFAULT_DB_ALIAS, connections
 from django.utils.safestring import mark_safe
 
 from tree_queries.compiler import TreeQuery
@@ -130,6 +131,22 @@ def tree_info(items):
     return tree_item_iterator(items, ancestors=True)
 
 
+def _tree_ordering_key(node):
+    """
+    Sort key for siblings which places NULL values where the database does
+    """
+    nulls_last = connections[
+        node._state.db or DEFAULT_DB_ALIAS
+    ].features.nulls_order_largest
+    return (
+        [
+            ((value is None) == nulls_last, 0 if value is None else value)
+            for value in node.tree_ordering or ()
+        ],
+        node.pk,
+    )
+
+
 class RecurseTreeNode(template.Node):
     """
     Template node for recursive tree rendering, similar to django-mptt's recursetree.
@@ -161,7 +178,7 @@ class RecurseTreeNode(template.Node):
         # Sort children by tree_ordering if available, otherwise by pk
         for children_list in cached_children.values():
             if children_list and hasattr(children_list[0], "tree_ordering"):
-                children_list.sort(key=lambda x: (x.tree_ordering, x.pk))
+                children_list.sort(key=_tree_ordering_key)
             else:
                 children_list.sort(key=lambda x: x.pk)
 
@@ -221,7 +238,7 @@ class RecurseTreeNode(template.Node):
 
         # Sort roots by tree_ordering if available, otherwise by pk
         if roots and hasattr(roots[0], "tree_ordering"):
-            roots.sort(key=lambda x: (x.tree_ordering, x.pk))
+            roots.sort(key=_tree_ordering_key)
         else:
             roots.sort(key=lambda x: x.pk)
 

@@ -5,7 +5,7 @@ from django import template
 from django.template import Context, Template
 from django.test import TestCase
 
-from testapp.models import Model, UnorderedModel
+from testapp.models import Model, NullableOrderModel, UnorderedModel
 from tree_queries.templatetags.tree_queries import (
     previous_current_next,
     tree_info,
@@ -832,3 +832,18 @@ class TestTemplateTags:
         result = list(previous_current_next([None, None]))
         expected = [(None, None, None), (None, None, None)]
         assert result == expected
+
+
+@pytest.mark.django_db
+def test_recursetree_null_ordering():
+    """NULL sibling ordering values don't crash and sort as in the database"""
+    root = NullableOrderModel.objects.create(name="root")
+    for order in (3, None, 20):
+        NullableOrderModel.objects.create(name=str(order), order=order, parent=root)
+
+    nodes = NullableOrderModel.objects.with_tree_fields()
+    html = Template(
+        "{% load tree_queries %}"
+        "{% recursetree nodes %}{{ node }},{{ children }}{% endrecursetree %}"
+    ).render(Context({"nodes": nodes}))
+    assert html == "".join(f"{node}," for node in nodes)

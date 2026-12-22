@@ -23,6 +23,8 @@ Next version
   names. ``tree_fields()`` raises a helpful error for the
   names used by the tree itself and for ``"pk"``.
 - Fixed ``ordering = ["pk"]`` and ``order_siblings_by("pk")``.
+- Fixed ``{% recursetree %}`` crashing when only some siblings have a ``NULL``
+  ordering value.
 
 0.32 (2026-12-22)
 ~~~~~~~~~~~~~~~~~
