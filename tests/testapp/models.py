@@ -2,6 +2,7 @@ import uuid
 
 from django.db import models
 
+from tree_queries.fields import TreeNodeForeignKey
 from tree_queries.models import OrderableTreeNode, TreeNode
 from tree_queries.query import TreeQuerySet
 
@@ -157,3 +158,34 @@ class DbColumnOrderedModel(TreeNode):
 
     def __str__(self):
         return self.name
+
+
+class ReservedTableNameModel(TreeNode):
+    order = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        ordering = ("order",)
+        db_table = "order"
+
+    def __str__(self):
+        return ""
+
+
+class CustomColumnsModel(TreeNode):
+    nodeId = models.AutoField(primary_key=True, db_column="node_pk")  # ruff: ignore[mixed-case-variable-in-class-scope]
+    parent = TreeNodeForeignKey(
+        "self",
+        blank=True,
+        null=True,
+        on_delete=models.CASCADE,
+        related_name="children",
+        db_column="parentNode",
+    )
+    order = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        ordering = ("order",)
+        db_table = "CustomColumns"
+
+    def __str__(self):
+        return ""

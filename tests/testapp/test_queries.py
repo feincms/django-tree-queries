@@ -12,6 +12,7 @@ from django.test import TestCase
 from testapp.models import (
     AlwaysTreeQueryModel,
     AlwaysTreeQueryModelCategory,
+    CustomColumnsModel,
     DbColumnOrderedModel,
     InheritChildModel,
     InheritConcreteGrandChildModel,
@@ -22,6 +23,7 @@ from testapp.models import (
     OneToOneRelatedOrder,
     ReferenceModel,
     RelatedOrderModel,
+    ReservedTableNameModel,
     StringOrderedModel,
     TreeNodeIsOptional,
     UnorderedModel,
@@ -1410,6 +1412,26 @@ class TestTreeQueries:
         results = list(DbColumnOrderedModel.objects.tree_fields(orders="sort_order"))
         by_name = {obj.name: obj.orders for obj in results}
         assert by_name == {"root": [1], "child": [1, 2]}
+
+    @pytest.mark.parametrize("model", [ReservedTableNameModel, CustomColumnsModel])
+    @pytest.mark.parametrize("order_by", ["order", "-order"])
+    def test_quoted_names_and_db_columns(self, model, order_by):
+        """
+        Table and column names are quoted and DB column names are used, both
+        with the simple CTE ("order") and with the rank table ("-order")
+        """
+        root = model.objects.create()
+        child = model.objects.create(parent=root, order=1)
+        grandchild = model.objects.create(parent=child, order=2)
+
+        nodes = model.objects.order_siblings_by(order_by).tree_fields(orders="order")
+        assert [(node, node.tree_depth, node.orders) for node in nodes] == [
+            (root, 0, [0]),
+            (child, 1, [0, 1]),
+            (grandchild, 2, [0, 1, 2]),
+        ]
+        assert list(nodes.ancestors(grandchild)) == [root, child]
+        assert list(nodes.descendants(child)) == [grandchild]
 
     def test_tree_fields_with_pk_field(self):
         """Test that using the primary key field in tree_fields raises a helpful error"""

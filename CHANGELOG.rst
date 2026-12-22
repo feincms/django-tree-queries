@@ -9,7 +9,9 @@ Next version
   ``without_tree_fields()``. Generating the SQL modified the queryset's query.
 - Documented that negative sibling ordering values aren't sorted correctly on
   SQLite, MySQL and MariaDB when ordering by a single integer field.
-
+- Fixed tree queries for models whose table or column names need quoting
+  (reserved words, mixed case) and for ``db_column`` on the primary key or on
+  ``parent``.
 
 0.32 (2026-12-22)
 ~~~~~~~~~~~~~~~~~
