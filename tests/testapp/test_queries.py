@@ -12,6 +12,7 @@ from django.test import TestCase
 from testapp.models import (
     AlwaysTreeQueryModel,
     AlwaysTreeQueryModelCategory,
+    CharPkModel,
     CustomColumnsModel,
     DbColumnOrderedModel,
     InheritChildModel,
@@ -1518,6 +1519,21 @@ class TestTreeQueries:
         assert list(nodes.ancestors(tree.child2_1)) == [tree.root, tree.child2]
         nodes = Model.objects.exclude(name="root")
         assert list(nodes.ancestors(tree.child2_1)) == [tree.child2]
+
+    @pytest.mark.parametrize("order_by", ["order", "-order"])
+    def test_char_primary_key(self, order_by):
+        root = CharPkModel.objects.create(code="007")
+        child = CharPkModel.objects.create(code="42", parent=root)
+        grandchild = CharPkModel.objects.create(code="abc", parent=child)
+
+        nodes = CharPkModel.objects.order_siblings_by(order_by)
+        assert [node.tree_path for node in nodes] == [
+            ["007"],
+            ["007", "42"],
+            ["007", "42", "abc"],
+        ]
+        assert list(nodes.ancestors(grandchild)) == [root, child]
+        assert list(nodes.descendants(root)) == [child, grandchild]
 
     def test_tree_fields_with_pk_field(self):
         """Test that using the primary key field in tree_fields raises a helpful error"""

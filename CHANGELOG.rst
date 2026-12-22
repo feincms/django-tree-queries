@@ -27,6 +27,9 @@ Next version
   ordering value.
 - Fixed ``ancestors()`` when called with a primary key and without
   ``include_self=True``, and on querysets which don't contain the node itself.
+- Fixed ``CharField`` primary keys on PostgreSQL. The values of text fields in
+  ``tree_path`` and ``tree_fields()`` aren't converted to integers anymore if they
+  look like numbers, e.g. ``"007"`` stays as it is.
 
 0.32 (2026-12-22)
 ~~~~~~~~~~~~~~~~~

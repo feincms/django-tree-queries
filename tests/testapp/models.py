@@ -200,3 +200,14 @@ class NullableOrderModel(TreeNode):
 
     def __str__(self):
         return self.name
+
+
+class CharPkModel(TreeNode):
+    code = models.CharField(max_length=10, primary_key=True)
+    order = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        ordering = ("order",)
+
+    def __str__(self):
+        return self.code

@@ -1,6 +1,15 @@
 from django.core.exceptions import FieldDoesNotExist, FieldError
 from django.db import connections
-from django.db.models import F, Field, IntegerField, QuerySet, Value, Window
+from django.db.models import (
+    CharField,
+    F,
+    Field,
+    IntegerField,
+    QuerySet,
+    TextField,
+    Value,
+    Window,
+)
 from django.db.models.expressions import RawSQL
 from django.db.models.functions import RowNumber
 from django.db.models.lookups import Lookup
@@ -29,6 +38,12 @@ class TreeArrayField(Field):
         self.source_field = source_field
         super().__init__(*args, **kwargs)
 
+    def _contains_text(self):
+        field = self.source_field
+        while field is not None and field.remote_field:
+            field = field.target_field
+        return isinstance(field, (CharField, TextField))
+
     def from_db_value(self, value, expression, connection):
         if value is None:
             # A nullable source column can make the whole value NULL (#126).
@@ -42,6 +57,10 @@ class TreeArrayField(Field):
             if self.source_field is None:
                 # NULL sibling ordering values are blank on sqlite3.
                 value = [v if v.strip() else None for v in value]
+
+        if self._contains_text():
+            # Do not convert e.g. "007" to 7.
+            return value
 
         try:
             # None stays None; otherwise all values convertible to int or don't bother.
@@ -291,7 +310,7 @@ class TreeCompiler(SQLCompiler):
         SELECT
             {tree_fields_initial}
             0,
-            array[T.{pk}],
+            array[T.{pk}]{pk_cast},
             array[T.rank_order],
             T.{pk}
         FROM __rank_table T
@@ -398,7 +417,7 @@ class TreeCompiler(SQLCompiler):
     ) AS (
         SELECT
             {tree_fields_initial}0,
-            array[T.{pk}],
+            array[T.{pk}]{pk_cast},
             array[T.{order_field}],
             T.{pk}
         FROM {db_table} T
@@ -633,6 +652,11 @@ class TreeCompiler(SQLCompiler):
             "pk": qn(opts.pk.attname if use_rank_table else opts.pk.column),
             "db_table": qn(opts.db_table),
             "sep": SEPARATOR,
+            # PostgreSQL drops the length when appending to varchar(n)[], but the
+            # types in both parts of the recursive CTE have to be the same.
+            "pk_cast": "::varchar[]"
+            if (opts.pk.db_type(self.connection) or "").startswith("varchar")
+            else "",
         }
 
         if use_rank_table:
