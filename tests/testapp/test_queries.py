@@ -1547,6 +1547,15 @@ class TestTreeQueries:
         assert "actual time" in nodes.explain(analyze=True)
         assert "Plan" in nodes.explain(format="json")
 
+    def test_empty_tree_filter(self):
+        self.create_tree()
+        nodes = Model.objects.tree_filter(pk__in=[])
+        assert list(nodes) == []
+        assert list(nodes.values("name", "tree_depth")) == []
+        assert nodes.count() == 0
+        assert not nodes.exists()
+        assert list(Model.objects.filter(pk__in=nodes)) == []
+
     def test_tree_fields_with_pk_field(self):
         """Test that using the primary key field in tree_fields raises a helpful error"""
         # Create a simple tree using UnorderedModel (which has 'id' as pk)

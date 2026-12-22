@@ -31,6 +31,8 @@ Next version
   ``tree_path`` and ``tree_fields()`` aren't converted to integers anymore if they
   look like numbers, e.g. ``"007"`` stays as it is.
 - Fixed ``explain()`` on SQLite and with options, e.g. ``analyze=True``.
+- Fixed ``tree_filter()`` with filters which cannot match anything, e.g.
+  ``tree_filter(pk__in=[])``.
 
 0.32 (2026-12-22)
 ~~~~~~~~~~~~~~~~~

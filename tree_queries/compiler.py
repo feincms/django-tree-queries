@@ -1,4 +1,4 @@
-from django.core.exceptions import FieldDoesNotExist, FieldError
+from django.core.exceptions import EmptyResultSet, FieldDoesNotExist, FieldError
 from django.db import connections
 from django.db.models import (
     CharField,
@@ -598,6 +598,16 @@ class TreeCompiler(SQLCompiler):
         return rank_table_sql, rank_table_params
 
     def as_sql(self, *args, **kwargs):
+        try:
+            return self._as_sql(*args, **kwargs)
+        except EmptyResultSet:
+            # tree_filter() doesn't match anything. Django doesn't execute the
+            # query then but still expects the compiler to be set up.
+            if self.select is None:
+                self.setup_query()
+            raise
+
+    def _as_sql(self, *args, **kwargs):
         # Try detecting if we're used in a EXISTS(1 as "a") subquery like
         # Django's sql.Query.exists() generates. If we detect such a query
         # we're skipping the tree generation since it's not necessary in the
