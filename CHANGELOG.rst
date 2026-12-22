@@ -4,6 +4,9 @@ Change log
 Next version
 ~~~~~~~~~~~~
 
+0.33 (2026-12-22)
+~~~~~~~~~~~~~~~~~
+
 - Fixed reusing tree querysets after they have been evaluated, e.g. in a
   ``pk__in`` subquery (a regression in 0.26), with ``|``, ``update()`` or
   ``without_tree_fields()``. Generating the SQL modified the queryset's query.
