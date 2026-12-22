@@ -11,6 +11,7 @@ from django.contrib.admin.options import (
 from django.contrib.admin.views.main import ORDER_VAR, ChangeList
 from django.core import checks
 from django.core.exceptions import ValidationError
+from django.db import IntegrityError, router, transaction
 from django.db.models import F, Max
 from django.http import HttpResponse
 from django.urls import path
@@ -521,6 +522,26 @@ class MoveNodeForm(forms.Form):
             messages.error(self.request, str(exc))
             return "error"
 
+        try:
+            with transaction.atomic(using=router.db_for_write(type(move))):
+                self._save_move(move, position, relative_to, siblings_qs)
+        except IntegrityError:
+            # E.g. a unique constraint which includes the parent
+            messages.error(
+                self.request, _("'{}' cannot be moved to this location.").format(move)
+            )
+            return "error"
+
+        messages.success(
+            self.request,
+            _("Node '{}' has been moved to its new position.").format(move),
+        )
+        return "ok"
+
+    def _save_move(self, move, position, relative_to, siblings_qs):
+        """
+        Make space between the siblings if necessary and save the moved node
+        """
         position_field = self.modeladmin.position_field
 
         if position == "before" and position_field:
@@ -564,12 +585,6 @@ class MoveNodeForm(forms.Form):
 
         else:  # pragma: no cover
             pass
-
-        messages.success(
-            self.request,
-            _("Node '{}' has been moved to its new position.").format(move),
-        )
-        return "ok"
 
 
 class AncestorFilter(SimpleListFilter):

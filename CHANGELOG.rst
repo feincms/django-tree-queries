@@ -33,6 +33,9 @@ Next version
 - Fixed ``explain()`` on SQLite and with options, e.g. ``analyze=True``.
 - Fixed ``tree_filter()`` with filters which cannot match anything, e.g.
   ``tree_filter(pk__in=[])``.
+- Moving nodes in ``TreeAdmin`` happens in a transaction, and moves which violate
+  a database constraint, e.g. a ``unique_together`` which includes ``parent``,
+  show an error message instead of crashing.
 
 0.32 (2026-12-22)
 ~~~~~~~~~~~~~~~~~

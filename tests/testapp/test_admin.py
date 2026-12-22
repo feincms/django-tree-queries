@@ -1,14 +1,16 @@
+from unittest.mock import patch
+
 import pytest
 from django.contrib.admin.options import IncorrectLookupParameters
 from django.contrib.admin.sites import AdminSite
 from django.contrib.auth.models import Permission, User
 from django.contrib.messages.storage.fallback import FallbackStorage
 from django.contrib.sessions.middleware import SessionMiddleware
-from django.db import models as django_models
+from django.db import IntegrityError, models as django_models
 from django.test import RequestFactory, TestCase
 
 from testapp import models
-from testapp.admin import ModelAdmin, UnorderedModelAdmin
+from testapp.admin import ModelAdmin, StringOrderedModelAdmin, UnorderedModelAdmin
 from tree_queries.admin import (
     MOVE_POSITIONS,
     MOVE_POSITIONS_PARENT_ONLY,
@@ -441,6 +443,44 @@ class MoveOperationTestCase(TestCase):
         # Should be child of root and have order 10 (first position)
         assert new_child.parent == self.root
         assert new_child.order == 10
+
+    def move_node(self, admin, **data):
+        """POST a move to the admin's move view, return (response text, messages)"""
+        request = self.setup_request(self.factory.post("/", data))
+        response = admin.move_node_view(request)
+        return response.content.decode(), [str(m) for m in request._messages]
+
+    def test_move_violating_unique_constraint(self):
+        """StringOrderedModel's names are unique below the same parent"""
+        parent1 = models.StringOrderedModel.objects.create(name="parent1")
+        parent2 = models.StringOrderedModel.objects.create(name="parent2")
+        node = models.StringOrderedModel.objects.create(name="node", parent=parent1)
+        models.StringOrderedModel.objects.create(name="node", parent=parent2)
+
+        result, messages = self.move_node(
+            StringOrderedModelAdmin(models.StringOrderedModel, self.site),
+            move=node.pk,
+            relative_to=parent2.pk,
+            position="child",
+        )
+        assert result == "error"
+        assert messages == ["'node' cannot be moved to this location."]
+        node.refresh_from_db()
+        assert node.parent == parent1
+
+    def test_failed_move_does_not_shift_siblings(self):
+        with (
+            patch.object(models.Model, "save", side_effect=IntegrityError),
+        ):
+            result, _messages = self.move_node(
+                ModelAdmin(models.Model, self.site),
+                move=self.child2.pk,
+                relative_to=self.child1.pk,
+                position="before",
+            )
+        assert result == "error"
+        self.child1.refresh_from_db()
+        assert self.child1.order == 10
 
     def test_move_last_child(self):
         """Test moving a node as last child."""
