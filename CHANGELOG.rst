@@ -39,6 +39,7 @@ Next version
 - Fixed moving nodes in front of siblings with position 0 in ``TreeAdmin``. Both
   nodes had the same position afterwards when moving to the first child, and
   ``OrderableTreeNode`` moved the node to the end when moving before.
+- Moving nodes in ``TreeAdmin`` adds an entry to the node's history.
 
 0.32 (2026-12-22)
 ~~~~~~~~~~~~~~~~~

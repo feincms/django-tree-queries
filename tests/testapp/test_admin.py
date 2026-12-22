@@ -1,6 +1,7 @@
 from unittest.mock import patch
 
 import pytest
+from django.contrib.admin.models import LogEntry
 from django.contrib.admin.options import IncorrectLookupParameters
 from django.contrib.admin.sites import AdminSite
 from django.contrib.auth.models import Permission, User
@@ -508,6 +509,18 @@ class MoveOperationTestCase(TestCase):
                     children = parent.children.order_by(field)
                     assert [c.name for c in children] == ["node", "first", "second"]
                     assert len({getattr(c, field) for c in children}) == 3
+
+    def test_move_is_logged(self):
+        self.move_node(
+            ModelAdmin(models.Model, self.site),
+            move=self.child2.pk,
+            relative_to=self.child1.pk,
+            position="before",
+        )
+        entry = LogEntry.objects.get()
+        assert entry.user == self.user
+        assert entry.object_id == str(self.child2.pk)
+        assert entry.get_change_message() == "Changed parent and order."
 
     def test_move_last_child(self):
         """Test moving a node as last child."""

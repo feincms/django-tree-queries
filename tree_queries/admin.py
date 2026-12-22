@@ -525,6 +525,7 @@ class MoveNodeForm(forms.Form):
         try:
             with transaction.atomic(using=router.db_for_write(type(move))):
                 self._save_move(move, position, relative_to, siblings_qs)
+                self._log_move(move)
         except IntegrityError:
             # E.g. a unique constraint which includes the parent
             messages.error(
@@ -537,6 +538,14 @@ class MoveNodeForm(forms.Form):
             _("Node '{}' has been moved to its new position.").format(move),
         )
         return "ok"
+
+    def _log_move(self, move):
+        fields = ["parent"]
+        if self.modeladmin.position_field:
+            fields.append(self.modeladmin.position_field)
+        # Same format as ModelAdmin.construct_change_message()
+        names = [str(move._meta.get_field(name).verbose_name) for name in fields]
+        self.modeladmin.log_change(self.request, move, [{"changed": {"fields": names}}])
 
     def _save_move(self, move, position, relative_to, siblings_qs):
         """
