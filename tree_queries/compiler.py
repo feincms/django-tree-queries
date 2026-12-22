@@ -467,6 +467,10 @@ class TreeCompiler(SQLCompiler):
     )
     """
 
+    def _get_order_field(self, name):
+        opts = _find_tree_model(self.query.model)._meta
+        return opts.pk if name == "pk" else opts.get_field(name)
+
     def _can_skip_rank_table(self):
         """
         Determine if we can skip the rank table optimization.
@@ -517,7 +521,7 @@ class TreeCompiler(SQLCompiler):
         # Check if the ordering field is numeric/integer
         # For string fields, the optimization might not preserve correct order
         # because we bypass the ROW_NUMBER() ranking that the complex CTE uses
-        field = _find_tree_model(self.query.model)._meta.get_field(order_field)
+        field = self._get_order_field(order_field)
         if not hasattr(field, "get_internal_type"):
             return False
         field_type = field.get_internal_type()
@@ -642,7 +646,7 @@ class TreeCompiler(SQLCompiler):
             # The simple CTE references the column directly on the base
             # table, so we need the actual DB column name, not the field's
             # (possibly different) attribute name.
-            params["order_field"] = qn(opts.get_field(order_field).column)
+            params["order_field"] = qn(self._get_order_field(order_field).column)
             rank_table_params = []
 
         # Set database-specific CTE template and column reference format

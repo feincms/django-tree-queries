@@ -1494,6 +1494,17 @@ class TestTreeQueries:
         with pytest.raises(ValueError, match="Cannot use primary key field"):
             Model.objects.tree_fields(ids="pk")
 
+    def test_order_siblings_by_pk(self):
+        tree = self.create_tree()
+        assert list(Model.objects.order_siblings_by("pk")) == [
+            tree.root,
+            tree.child1,
+            tree.child1_1,
+            tree.child2,
+            tree.child2_1,
+            tree.child2_2,
+        ]
+
     def test_tree_fields_with_pk_field(self):
         """Test that using the primary key field in tree_fields raises a helpful error"""
         # Create a simple tree using UnorderedModel (which has 'id' as pk)
