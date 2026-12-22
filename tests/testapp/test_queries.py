@@ -159,6 +159,34 @@ class TestTreeQueries:
         # TODO Sum("tree_depth") does not work because the field is not
         # known yet.
 
+    def test_reuse_evaluated_queryset(self):
+        """Compiling the SQL doesn't modify the queryset's query"""
+        tree = self.create_tree()
+
+        nodes = Model.objects.with_tree_fields()
+        assert len(nodes) == 6
+        assert Model.objects.filter(pk__in=nodes).count() == 6
+        assert Model.objects.filter(pk__in=nodes.all()).count() == 6
+
+        ReferenceModel.objects.create(tree_field=tree.child1)
+        assert ReferenceModel.objects.filter(tree_field__in=nodes).count() == 1
+
+        assert list(nodes.filter(name="1") | nodes.filter(name="2")) == [
+            tree.child1,
+            tree.child2,
+        ]
+        assert nodes.update(name="test") == 6
+        assert nodes.without_tree_fields().filter(name="test").count() == 6
+
+    def test_reuse_queryset_after_str(self):
+        tree = self.create_tree()
+        nodes = tree.child2.descendants()
+        assert "__tree" in str(nodes.query)
+        assert set(Model.objects.filter(pk__in=nodes)) == {
+            tree.child2_1,
+            tree.child2_2,
+        }
+
     def test_update_descendants(self):
         """UpdateQuery does not work with tree queries"""
         tree = self.create_tree()

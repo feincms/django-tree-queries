@@ -246,7 +246,12 @@ class TreeQuery(Query):
 
         # *args and **kwargs pass on elide_empty, which Django 4.0 and better
         # sometimes pass positionally (see SQLCompiler.get_combinator_sql()).
-        return TreeCompiler(self, connection, using, *args, **kwargs)
+
+        # Compile a clone: TreeCompiler.as_sql() joins the CTE and selects the
+        # tree columns, which must not leak into the queryset's own query.
+        # Otherwise querysets cannot be reused after they have been evaluated,
+        # e.g. in a pk__in subquery.
+        return TreeCompiler(self.clone(), connection, using, *args, **kwargs)
 
     def get_sibling_order(self):
         return self.sibling_order
