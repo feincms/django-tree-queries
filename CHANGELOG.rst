@@ -16,6 +16,10 @@ Next version
 - Documented that moves to the root level can't be checked against a parent:
   admins which restrict users to a subtree have to reject them in
   ``is_valid_move``.
+- Documented that siblings need distinct values when ordering by a single
+  integer field: since the rank table is avoided in this case (0.20), the
+  descendants of siblings with the same value are mixed up. Use
+  ``ordering = ["position", "id"]`` if values may repeat.
 
 0.31 (2026-12-17)
 ~~~~~~~~~~~~~~~~~
