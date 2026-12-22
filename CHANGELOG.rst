@@ -30,6 +30,7 @@ Next version
 - Fixed ``CharField`` primary keys on PostgreSQL. The values of text fields in
   ``tree_path`` and ``tree_fields()`` aren't converted to integers anymore if they
   look like numbers, e.g. ``"007"`` stays as it is.
+- Fixed ``explain()`` on SQLite and with options, e.g. ``analyze=True``.
 
 0.32 (2026-12-22)
 ~~~~~~~~~~~~~~~~~

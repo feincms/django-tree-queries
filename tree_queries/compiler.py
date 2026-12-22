@@ -738,8 +738,12 @@ class TreeCompiler(SQLCompiler):
 
         sql_0, sql_1 = super().as_sql(*args, **kwargs)
         explain = ""
-        if sql_0.startswith("EXPLAIN "):
-            explain, sql_0 = sql_0.split(" ", 1)
+        if info := self.query.explain_info:
+            # The prefix may contain options, e.g. "EXPLAIN (ANALYZE true)"
+            explain = self.connection.ops.explain_query_prefix(
+                info.format, **info.options
+            )
+            sql_0 = sql_0.removeprefix(explain)
 
         # Pass any additional rank table sql paramaters so that the db backend can handle them.
         # This only works because we know that the CTE is at the start of the query.

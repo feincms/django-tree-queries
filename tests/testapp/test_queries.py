@@ -1535,6 +1535,18 @@ class TestTreeQueries:
         assert list(nodes.ancestors(grandchild)) == [root, child]
         assert list(nodes.descendants(root)) == [child, grandchild]
 
+    def test_explain_all_databases(self):
+        assert Model.objects.with_tree_fields().explain()
+
+    @pytest.mark.skipif(
+        connections["default"].vendor != "postgresql",
+        reason="The options are PostgreSQL-specific",
+    )
+    def test_explain_options(self):
+        nodes = Model.objects.with_tree_fields()
+        assert "actual time" in nodes.explain(analyze=True)
+        assert "Plan" in nodes.explain(format="json")
+
     def test_tree_fields_with_pk_field(self):
         """Test that using the primary key field in tree_fields raises a helpful error"""
         # Create a simple tree using UnorderedModel (which has 'id' as pk)
