@@ -1433,6 +1433,36 @@ class TestTreeQueries:
         assert list(nodes.ancestors(grandchild)) == [root, child]
         assert list(nodes.descendants(child)) == [grandchild]
 
+    def test_queryset_methods_return_clones(self):
+        """The queryset methods neither modify nor return the original"""
+        tree = self.create_tree()
+
+        nodes = Model.objects.order_by("pk")
+        assert len(nodes) == 6  # Fill the result cache
+
+        assert [node.tree_depth for node in nodes.with_tree_fields()] == [
+            0,
+            1,
+            1,
+            2,
+            2,
+            2,
+        ]
+        assert list(nodes.tree_filter(name="root")) == [tree.root]
+        assert list(nodes.tree_exclude(parent=tree.root)) == [tree.root]
+        assert nodes.tree_fields(names="name")[1].names == ["root", "1"]
+        assert set(nodes.descendants(tree.child1)) == {tree.child1_1}
+        nodes.order_siblings_by("-order")
+
+        assert not isinstance(nodes.query, TreeQuery)
+        assert not hasattr(nodes.all()[0], "tree_depth")
+
+        nodes = Model.objects.with_tree_fields()
+        nodes.without_tree_fields()
+        nodes.tree_filter(name="root")
+        assert len(nodes) == 6
+        assert nodes[0].tree_depth == 0
+
     def test_tree_fields_with_pk_field(self):
         """Test that using the primary key field in tree_fields raises a helpful error"""
         # Create a simple tree using UnorderedModel (which has 'id' as pk)

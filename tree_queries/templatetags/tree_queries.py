@@ -6,6 +6,8 @@ import itertools
 from django import template
 from django.utils.safestring import mark_safe
 
+from tree_queries.compiler import TreeQuery
+
 
 register = template.Library()
 
@@ -197,8 +199,11 @@ class RecurseTreeNode(template.Node):
         """Render the complete tree starting from root nodes in the queryset"""
         queryset = self.queryset_var.resolve(context)
 
-        # Ensure we have tree fields for proper traversal
-        if hasattr(queryset, "with_tree_fields"):
+        # Ensure we have tree fields for proper traversal. Leave querysets which
+        # have them already alone, they may have been evaluated.
+        if hasattr(queryset, "with_tree_fields") and not isinstance(
+            queryset.query, TreeQuery
+        ):
             queryset = queryset.with_tree_fields()
 
         # Convert to list to avoid re-evaluation and cache the children relationships

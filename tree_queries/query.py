@@ -25,13 +25,14 @@ class TreeQuerySet(models.QuerySet):
 
         Pass ``False`` to revert to a queryset without tree fields.
         """
+        queryset = self._chain()
         if tree_fields:
-            self.query.__class__ = TreeQuery
-            self.query._setup_query()
-        elif isinstance(self.query, TreeQuery):
-            self.query.remove_tree_annotations()
-            self.query.__class__ = Query
-        return self
+            queryset.query.__class__ = TreeQuery
+            queryset.query._setup_query()
+        elif isinstance(queryset.query, TreeQuery):
+            queryset.query.remove_tree_annotations()
+            queryset.query.__class__ = Query
+        return queryset
 
     def without_tree_fields(self):
         """
@@ -61,10 +62,9 @@ class TreeQuerySet(models.QuerySet):
         Pass the names of model fields as a list of strings
         to order tree siblings by those model fields
         """
-        self.query.__class__ = TreeQuery
-        self.query._setup_query()
-        self.query.sibling_order = order_by
-        return self
+        queryset = self.with_tree_fields()
+        queryset.query.sibling_order = order_by
+        return queryset
 
     def tree_filter(self, *args, **kwargs):
         """
@@ -72,12 +72,11 @@ class TreeQuerySet(models.QuerySet):
 
         Takes the same arguements as a Django QuerySet .filter()
         """
-        self.query.__class__ = TreeQuery
-        self.query._setup_query()
-        self.query.rank_table_query = self.query.rank_table_query.filter(
+        queryset = self.with_tree_fields()
+        queryset.query.rank_table_query = queryset.query.rank_table_query.filter(
             *args, **kwargs
         )
-        return self
+        return queryset
 
     def tree_exclude(self, *args, **kwargs):
         """
@@ -85,16 +84,14 @@ class TreeQuerySet(models.QuerySet):
 
         Takes the same arguements as a Django QuerySet .exclude()
         """
-        self.query.__class__ = TreeQuery
-        self.query._setup_query()
-        self.query.rank_table_query = self.query.rank_table_query.exclude(
+        queryset = self.with_tree_fields()
+        queryset.query.rank_table_query = queryset.query.rank_table_query.exclude(
             *args, **kwargs
         )
-        return self
+        return queryset
 
     def tree_fields(self, **tree_fields):
-        self.query.__class__ = TreeQuery
-        self.query._setup_query()
+        queryset = self.with_tree_fields()
 
         # Validate that primary key field is not used
         # Using the pk field causes ambiguous column references in the SQL
@@ -107,9 +104,9 @@ class TreeQuerySet(models.QuerySet):
                     f"The primary key is already available in tree_path."
                 )
 
-        self.query.tree_fields = tree_fields
-        self.query.add_tree_annotations()
-        return self
+        queryset.query.tree_fields = tree_fields
+        queryset.query.add_tree_annotations()
+        return queryset
 
     @classmethod
     def as_manager(cls, *, with_tree_fields=False):

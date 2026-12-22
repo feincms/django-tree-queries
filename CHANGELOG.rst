@@ -12,6 +12,12 @@ Next version
 - Fixed tree queries for models whose table or column names need quoting
   (reserved words, mixed case) and for ``db_column`` on the primary key or on
   ``parent``.
+- **Backwards incompatible:** ``with_tree_fields()``, ``without_tree_fields()``,
+  ``order_siblings_by()``, ``tree_filter()``, ``tree_exclude()``,
+  ``tree_fields()``, ``ancestors()`` and ``descendants()`` return a new queryset
+  as Django's queryset methods do, instead of modifying the queryset they are
+  called on. Use the return value. Before, calling e.g. ``tree_filter()`` on an
+  evaluated queryset silently returned the unfiltered results.
 
 0.32 (2026-12-22)
 ~~~~~~~~~~~~~~~~~
