@@ -482,6 +482,33 @@ class MoveOperationTestCase(TestCase):
         self.child1.refresh_from_db()
         assert self.child1.order == 10
 
+    def test_move_before_position_zero(self):
+        """Siblings may have position 0, the default value of many fields"""
+        for model, field in [
+            (models.Model, "order"),
+            (models.OrderedModel, "position"),
+        ]:
+            for position in ("first-child", "before"):
+                with self.subTest(model=model, position=position):
+                    parent = model.objects.create(name="parent", **{field: 100})
+                    first = model.objects.create(name="first", parent=parent)
+                    model.objects.filter(pk=first.pk).update(**{field: 0})
+                    model.objects.create(name="second", parent=parent, **{field: 5})
+                    node = model.objects.create(name="node", **{field: 200})
+
+                    admin = ModelAdmin(model, self.site)
+                    admin.position_field = field
+                    result, _messages = self.move_node(
+                        admin,
+                        move=node.pk,
+                        relative_to=(first if position == "before" else parent).pk,
+                        position=position,
+                    )
+                    assert result == "ok"
+                    children = parent.children.order_by(field)
+                    assert [c.name for c in children] == ["node", "first", "second"]
+                    assert len({getattr(c, field) for c in children}) == 3
+
     def test_move_last_child(self):
         """Test moving a node as last child."""
         # root already has child1 (order 10) and child2 (order 20); new_child

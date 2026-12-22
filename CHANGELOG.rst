@@ -36,6 +36,9 @@ Next version
 - Moving nodes in ``TreeAdmin`` happens in a transaction, and moves which violate
   a database constraint, e.g. a ``unique_together`` which includes ``parent``,
   show an error message instead of crashing.
+- Fixed moving nodes in front of siblings with position 0 in ``TreeAdmin``. Both
+  nodes had the same position afterwards when moving to the first child, and
+  ``OrderableTreeNode`` moved the node to the end when moving before.
 
 0.32 (2026-12-22)
 ~~~~~~~~~~~~~~~~~

@@ -12,7 +12,7 @@ from django.contrib.admin.views.main import ORDER_VAR, ChangeList
 from django.core import checks
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, router, transaction
-from django.db.models import F, Max
+from django.db.models import F, Max, Min
 from django.http import HttpResponse
 from django.urls import path
 from django.utils.html import format_html, format_html_join, mark_safe
@@ -548,7 +548,9 @@ class MoveNodeForm(forms.Form):
             siblings_qs.filter(**{
                 f"{position_field}__gte": getattr(relative_to, position_field)
             }).update(**{position_field: F(position_field) + 10})
-            setattr(move, position_field, getattr(relative_to, position_field))
+            # The siblings from here on have been moved to 10 or higher if the
+            # position was 0. OrderableTreeNode.save() treats 0 as unset.
+            setattr(move, position_field, getattr(relative_to, position_field) or 9)
             move.save()
 
         elif position == "after" and position_field:
@@ -559,8 +561,14 @@ class MoveNodeForm(forms.Form):
             move.save()
 
         elif position == "first-child" and position_field:
+            first = siblings_qs.exclude(pk=move.pk).aggregate(m=Min(position_field))[
+                "m"
+            ]
             siblings_qs.update(**{position_field: F(position_field) + 10})
-            setattr(move, position_field, 10)
+            # The first sibling is at first + 10 now
+            setattr(
+                move, position_field, 10 if first is None or first > 0 else first + 9
+            )
             move.save()
 
         elif position == "last-child" and position_field:
