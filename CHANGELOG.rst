@@ -4,6 +4,9 @@ Change log
 Next version
 ~~~~~~~~~~~~
 
+0.32 (2026-12-22)
+~~~~~~~~~~~~~~~~~
+
 - **Security:** The move view of ``TreeAdmin`` also requires the new parent to
   be in the admin's ``get_queryset()``. Moving a node before or after another
   node puts it below that node's parent, which could be a node hidden from the
