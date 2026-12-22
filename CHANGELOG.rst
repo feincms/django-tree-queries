@@ -18,6 +18,10 @@ Next version
   as Django's queryset methods do, instead of modifying the queryset they are
   called on. Use the return value. Before, calling e.g. ``tree_filter()`` on an
   evaluated queryset silently returned the unfiltered results.
+- Fixed ``tree_fields()`` with the ``parent`` field, with the same field used
+  several times and with names which need quoting or are also model field
+  names. ``tree_fields()`` raises a helpful error for the
+  names used by the tree itself and for ``"pk"``.
 
 0.32 (2026-12-22)
 ~~~~~~~~~~~~~~~~~

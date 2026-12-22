@@ -1463,6 +1463,37 @@ class TestTreeQueries:
         assert len(nodes) == 6
         assert nodes[0].tree_depth == 0
 
+    @pytest.mark.parametrize("order_by", ["order", "-order"])
+    def test_tree_fields_ambiguous_columns(self, order_by):
+        """
+        The parent, the same field several times and names of model fields
+        work, both with the simple CTE and with the rank table
+        """
+        tree = self.create_tree()
+        node = (
+            Model.objects
+            .order_siblings_by(order_by)
+            .tree_fields(parents="parent", names="name", again="name", order="name")
+            .get(pk=tree.child1_1.pk)
+        )
+        assert [str(pk) for pk in node.parents[1:]] == [
+            str(tree.root.pk),
+            str(tree.child1.pk),
+        ]
+        assert node.names == node.again == node.order == ["root", "1", "1-1"]
+
+    @pytest.mark.parametrize("order_by", ["id", "name"])
+    def test_tree_fields_multi_table_inheritance(self, order_by):
+        obj = InheritChildModel.objects.create(name="root")
+        nodes = InheritChildModel.objects.order_siblings_by(order_by)
+        assert nodes.tree_fields(ids="id").get().ids == [obj.pk]
+
+    def test_tree_fields_invalid(self):
+        with pytest.raises(ValueError, match="'tree_path' is reserved"):
+            Model.objects.tree_fields(tree_path="name")
+        with pytest.raises(ValueError, match="Cannot use primary key field"):
+            Model.objects.tree_fields(ids="pk")
+
     def test_tree_fields_with_pk_field(self):
         """Test that using the primary key field in tree_fields raises a helpful error"""
         # Create a simple tree using UnorderedModel (which has 'id' as pk)

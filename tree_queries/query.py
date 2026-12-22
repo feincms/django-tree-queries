@@ -97,8 +97,10 @@ class TreeQuerySet(models.QuerySet):
         # Using the pk field causes ambiguous column references in the SQL
         # See https://github.com/matthiask/django-tree-queries/issues/84
         pk_field_name = self.model._meta.pk.name
-        for field_name in tree_fields.values():
-            if field_name == pk_field_name:
+        for name, field_name in tree_fields.items():
+            if name in {"tree_depth", "tree_path", "tree_ordering", "tree_pk"}:
+                raise ValueError(f"The name '{name}' is reserved for the tree itself.")
+            if field_name in {pk_field_name, "pk"}:
                 raise ValueError(
                     f"Cannot use primary key field '{pk_field_name}' in tree_fields(). "
                     f"The primary key is already available in tree_path."

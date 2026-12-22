@@ -1,6 +1,6 @@
 from django.core.exceptions import FieldDoesNotExist, FieldError
 from django.db import connections
-from django.db.models import Field, IntegerField, QuerySet, Value, Window
+from django.db.models import F, Field, IntegerField, QuerySet, Value, Window
 from django.db.models.expressions import RawSQL
 from django.db.models.functions import RowNumber
 from django.db.models.lookups import Lookup
@@ -136,6 +136,11 @@ class TreeColumn(RawSQL):
 
     def __init__(self, name, output_field):
         super().__init__(f"__tree.{name}", (), output_field=output_field)
+        self.name = name
+
+    def as_sql(self, compiler, connection):
+        # The name may be a reserved word or contain uppercase letters.
+        return f"(__tree.{connection.ops.quote_name(self.name)})", []
 
 
 def _find_tree_model(cls):
@@ -266,9 +271,9 @@ class TreeQuery(Query):
 class TreeCompiler(SQLCompiler):
     CTE_POSTGRESQL = """
     WITH RECURSIVE __rank_table(
-        {tree_fields_columns}
         {pk},
         {parent},
+        {tree_fields_columns}
         "rank_order"
     ) AS (
         {rank_table}
@@ -304,9 +309,9 @@ class TreeCompiler(SQLCompiler):
 
     CTE_MYSQL = """
     WITH RECURSIVE __rank_table(
-        {tree_fields_columns}
         {pk},
         {parent},
+        {tree_fields_columns}
         rank_order
     ) AS (
         {rank_table}
@@ -334,19 +339,19 @@ class TreeCompiler(SQLCompiler):
         SELECT
             {tree_fields_recursive}
             __tree.tree_depth + 1,
-            CONCAT(__tree.tree_path, T2.{pk}, "{sep}"),
-            CONCAT(__tree.tree_ordering, LPAD(CONCAT(T2.rank_order, "{sep}"), 20, "0")),
-            T2.{pk}
-        FROM __tree, __rank_table T2
-        WHERE __tree.tree_pk = T2.{parent}
+            CONCAT(__tree.tree_path, T.{pk}, "{sep}"),
+            CONCAT(__tree.tree_ordering, LPAD(CONCAT(T.rank_order, "{sep}"), 20, "0")),
+            T.{pk}
+        FROM __tree, __rank_table T
+        WHERE __tree.tree_pk = T.{parent}
     )
     """
 
     CTE_SQLITE = """
     WITH RECURSIVE __rank_table(
-        {tree_fields_columns}
         {pk},
         {parent},
+        {tree_fields_columns}
         rank_order
     ) AS (
         {rank_table}
@@ -547,9 +552,14 @@ class TreeCompiler(SQLCompiler):
             # Values allows us to both limit and specify the order of
             # the columns selected so that they match the CTE
             .values(
-                *self.query.get_tree_fields().values(),
                 "pk",
                 "parent",
+                # Use our own names: the same field may be used several times,
+                # and it may also be the parent field.
+                **{
+                    f"tree_field_{idx}": F(column)
+                    for idx, column in enumerate(self.query.get_tree_fields().values())
+                },
                 rank_order=Window(
                     expression=RowNumber(),
                     order_by=order_fields,
@@ -658,51 +668,24 @@ class TreeCompiler(SQLCompiler):
 
         tree_fields = self.query.get_tree_fields()
 
-        # Generate tree field parameters using unified templates
-        # Set column reference format based on CTE type
+        # The rank table has its own names for the tree fields' source columns,
+        # the simple CTE references the DB columns directly on the base table.
         if use_rank_table:
-            # Complex CTE uses rank table references
-            column_ref_format = "{column}"
-            params.update({
-                "tree_fields_columns": "".join(
-                    f"{qn(column)}, " for column in tree_fields.values()
-                ),
-            })
+            columns = [f"tree_field_{idx}" for idx in range(len(tree_fields))]
+            params["tree_fields_columns"] = "".join(f"{qn(c)}, " for c in columns)
         else:
-            # Simple CTE uses direct table references
-            column_ref_format = "T.{column}"
+            columns = [opts.get_field(field).column for field in tree_fields.values()]
 
-        # The simple CTE references columns directly on the base table, so it
-        # needs the actual DB column names, not the fields' (possibly
-        # different) attribute names. The rank table already exposes its
-        # columns using the tree_fields attribute names (see
-        # tree_fields_columns above), so no translation is needed there.
-        def _resolved_column(column):
-            return column if use_rank_table else opts.get_field(column).column
+        def _format_tree_fields(template):
+            return "".join(
+                template.format(column=f"T.{qn(column)}", name=qn(name), sep=SEPARATOR)
+                for name, column in zip(tree_fields, columns, strict=True)
+            )
 
-        # Generate unified tree field parameters
         params.update({
             "tree_fields_names": "".join(f"{qn(name)}, " for name in tree_fields),
-            "tree_fields_initial": "".join(
-                cte_initial.format(
-                    column=column_ref_format.format(
-                        column=qn(_resolved_column(column))
-                    ),
-                    name=qn(name),
-                    sep=SEPARATOR,
-                )
-                for name, column in tree_fields.items()
-            ),
-            "tree_fields_recursive": "".join(
-                cte_recursive.format(
-                    column=column_ref_format.format(
-                        column=qn(_resolved_column(column))
-                    ),
-                    name=qn(name),
-                    sep=SEPARATOR,
-                )
-                for name, column in tree_fields.items()
-            ),
+            "tree_fields_initial": _format_tree_fields(cte_initial),
+            "tree_fields_recursive": _format_tree_fields(cte_recursive),
         })
 
         if "__tree" not in self.query.alias_map:  # pragma: no branch - unlikely
