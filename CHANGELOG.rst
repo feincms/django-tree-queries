@@ -7,6 +7,8 @@ Next version
 - Fixed reusing tree querysets after they have been evaluated, e.g. in a
   ``pk__in`` subquery (a regression in 0.26), with ``|``, ``update()`` or
   ``without_tree_fields()``. Generating the SQL modified the queryset's query.
+- Documented that negative sibling ordering values aren't sorted correctly on
+  SQLite, MySQL and MariaDB when ordering by a single integer field.
 
 
 0.32 (2026-12-22)
