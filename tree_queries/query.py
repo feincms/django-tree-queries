@@ -128,12 +128,15 @@ class TreeQuerySet(models.QuerySet):
         Returns ancestors of the given node ordered from the root of the tree
         towards deeper levels, optionally including the node itself
         """
-        if not include_self and of.parent_id is None:
+        if not include_self and hasattr(of, "parent_id") and of.parent_id is None:
             # Node without parent cannot have ancestors.
             return self.none()
 
         if not hasattr(of, "tree_path"):
-            of = self.with_tree_fields().get(pk=pk(of))
+            # The filters of this queryset apply to the ancestors, not to the
+            # node itself.
+            queryset = self.__class__(self.model, using=self._db, hints=self._hints)
+            of = queryset.with_tree_fields().get(pk=pk(of))
 
         ids = of.tree_path if include_self else of.tree_path[:-1]
         return (

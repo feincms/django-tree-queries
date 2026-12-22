@@ -1505,6 +1505,20 @@ class TestTreeQueries:
             tree.child2_2,
         ]
 
+    def test_ancestors_of_pk(self):
+        tree = self.create_tree()
+        pk = tree.child2_1.pk
+        assert list(Model.objects.ancestors(pk)) == [tree.root, tree.child2]
+        assert list(Model.objects.ancestors(tree.root.pk)) == []
+
+    def test_ancestors_of_filtered_node(self):
+        """The queryset doesn't have to contain the node itself"""
+        tree = self.create_tree()
+        nodes = Model.objects.exclude(name="2-1")
+        assert list(nodes.ancestors(tree.child2_1)) == [tree.root, tree.child2]
+        nodes = Model.objects.exclude(name="root")
+        assert list(nodes.ancestors(tree.child2_1)) == [tree.child2]
+
     def test_tree_fields_with_pk_field(self):
         """Test that using the primary key field in tree_fields raises a helpful error"""
         # Create a simple tree using UnorderedModel (which has 'id' as pk)

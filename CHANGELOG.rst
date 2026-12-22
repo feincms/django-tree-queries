@@ -25,6 +25,8 @@ Next version
 - Fixed ``ordering = ["pk"]`` and ``order_siblings_by("pk")``.
 - Fixed ``{% recursetree %}`` crashing when only some siblings have a ``NULL``
   ordering value.
+- Fixed ``ancestors()`` when called with a primary key and without
+  ``include_self=True``, and on querysets which don't contain the node itself.
 
 0.32 (2026-12-22)
 ~~~~~~~~~~~~~~~~~
